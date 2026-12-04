@@ -13,6 +13,7 @@
   },
   "keywords": [],
   "dependencies": {
+    "@mui/icons-material": "^9.5.0",
     "bcrypt": "^6.0.0",
     "crypto": "^1.0.1",
     "dotenv": "^18.0.4",
