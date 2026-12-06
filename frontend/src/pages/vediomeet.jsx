@@ -65,15 +65,10 @@ export default function VideoMeetComponent() {
     // }
 
     useEffect(() => {
+        console.log("HELLO")
         getPermissions();
 
-        return () => {
-            socketRef.current?.disconnect();
-            Object.values(connections).forEach((connection) => connection.close());
-            connections = {};
-            window.localStream?.getTracks().forEach((track) => track.stop());
-        };
-    }, [])
+    })
 
     let getDislayMedia = () => {
         if (screen) {
@@ -87,37 +82,42 @@ export default function VideoMeetComponent() {
     }
 
     const getPermissions = async () => {
-        if (!navigator.mediaDevices?.getUserMedia) {
-            setVideoAvailable(false);
-            setAudioAvailable(false);
-            setScreenAvailable(false);
-            return;
-        }
-
-        let videoStream;
-        let audioStream;
         try {
-            videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
-        } catch (error) {
-            console.error("Could not access the camera:", error);
-        }
-        try {
-            audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        } catch (error) {
-            console.error("Could not access the microphone:", error);
-        }
+            const videoPermission = await navigator.mediaDevices.getUserMedia({ video: true });
+            if (videoPermission) {
+                setVideoAvailable(true);
+                console.log('Video permission granted');
+            } else {
+                setVideoAvailable(false);
+                console.log('Video permission denied');
+            }
 
-        const tracks = [
-            ...(videoStream?.getVideoTracks() ?? []),
-            ...(audioStream?.getAudioTracks() ?? []),
-        ];
-        const userMediaStream = new MediaStream(tracks);
-        setVideoAvailable(userMediaStream.getVideoTracks().length > 0);
-        setAudioAvailable(userMediaStream.getAudioTracks().length > 0);
-        setScreenAvailable(Boolean(navigator.mediaDevices.getDisplayMedia));
-        window.localStream = userMediaStream;
-        if (localVideoref.current) {
-            localVideoref.current.srcObject = userMediaStream;
+            const audioPermission = await navigator.mediaDevices.getUserMedia({ audio: true });
+            if (audioPermission) {
+                setAudioAvailable(true);
+                console.log('Audio permission granted');
+            } else {
+                setAudioAvailable(false);
+                console.log('Audio permission denied');
+            }
+
+            if (navigator.mediaDevices.getDisplayMedia) {
+                setScreenAvailable(true);
+            } else {
+                setScreenAvailable(false);
+            }
+
+            if (videoAvailable || audioAvailable) {
+                const userMediaStream = await navigator.mediaDevices.getUserMedia({ video: videoAvailable, audio: audioAvailable });
+                if (userMediaStream) {
+                    window.localStream = userMediaStream;
+                    if (localVideoref.current) {
+                        localVideoref.current.srcObject = userMediaStream;
+                    }
+                }
+            }
+        } catch (error) {
+            console.log(error);
         }
     };
 
@@ -290,8 +290,6 @@ export default function VideoMeetComponent() {
 
             socketRef.current.on('user-joined', (id, clients) => {
                 clients.forEach((socketListId) => {
-
-                    if (socketListId === socketIdRef.current) return;
 
                     connections[socketListId] = new RTCPeerConnection(peerConfigConnections)
                     // Wait for their ice candidate       
